@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "name": "The provider adapter contract",
+  "why": "The provider is an OWNER decision (see OWNER-DECISIONS.md, OD-1). It is not decided here. What is decided here is the SEAM: one interface, so that a provider is one class and nothing else.",
+  "interface": {
+    "name": "AiProvider",
+    "method": "ProviderAnswer ask(String systemPrompt, String userPrompt, List<ContextBlock> context)",
+    "ProviderAnswer": { "answer": "string", "model": "string", "fallbackUsed": "boolean (always false for a provider answer)" },
+    "implementations": [
+      { "name": "MockAiProvider", "scope": "test and sandbox only", "behaviour": "deterministic; scriptable outcomes; records every outbound payload" },
+      { "name": "OpenAiCompatibleAiProvider", "scope": "the default adapter for testing against a real endpoint", "note": "NOT a provider decision: it speaks a widely used HTTP shape. If the owner picks a provider with another shape, this class is REPLACED by one new class implementing AiProvider. Nothing else changes." }
+    ]
+  },
+  "serverSideOnly": {
+    "rule": "The provider is reached from the server and never from the browser. The browser only ever calls /api/ai/messages.",
+    "configuration": "The api key, the base url, the model and the limits are read from the server's environment. They are never sent to the browser, never written into a response body, and never bundled.",
+    "theOnlyEndpointThatExposesProviderState": "GET /api/ai/status, which exposes enabled, model, remainingThisHour and fallbackAvailable - and nothing else."
+  },
+  "configuration": {
+    "pattern": "skillbridge.<area>.<key> -> SKILLBRIDGE_<AREA>_<KEY>, the project's existing pattern",
+    "keys": {
+      "skillbridge.ai.enabled": { "env": "SKILLBRIDGE_AI_ENABLED", "default": false, "type": "boolean" },
+      "skillbridge.ai.provider": { "env": "SKILLBRIDGE_AI_PROVIDER", "default": "", "type": "enum: mock | real", "note": "THERE IS NO DEFAULT. Empty means 'not chosen', and the application REFUSES TO START with a message that names this setting. The mock is a sandbox tool: it is allowed only in a sandbox, a test or a demo (the profiles sandbox/test/demo, or the explicit SKILLBRIDGE_AI_MOCK_ALLOW=true), and a deployment that asks for it outside one fails the start-up. See AiProviderGuard." },
+      "skillbridge.ai.model": { "env": "SKILLBRIDGE_AI_MODEL", "default": "", "type": "string" },
+      "skillbridge.ai.base-url": { "env": "SKILLBRIDGE_AI_BASE_URL", "default": "", "type": "string", "secret": false },
+      "skillbridge.ai.api-key": { "env": "SKILLBRIDGE_AI_API_KEY", "default": "", "type": "string", "secret": true, "note": "the environment only. Never in application.yml, never in a source file, never in the pack, never in the browser." },
+      "skillbridge.ai.connect-timeout-ms": { "env": "SKILLBRIDGE_AI_CONNECT_TIMEOUT_MS", "default": 5000, "type": "integer" },
+      "skillbridge.ai.read-timeout-ms": { "env": "SKILLBRIDGE_AI_READ_TIMEOUT_MS", "default": 20000, "type": "integer" },
+      "skillbridge.ai.max-response-bytes": { "env": "SKILLBRIDGE_AI_MAX_RESPONSE_BYTES", "default": 262144, "type": "integer", "note": "a provider response larger than this is refused and treated as a provider failure (AI005). The body is never read beyond the limit." },
+      "skillbridge.ai.max-answer-chars": { "env": "SKILLBRIDGE_AI_MAX_ANSWER_CHARS", "default": 8000, "type": "integer" },
+      "skillbridge.ai.quota-per-hour": { "env": "SKILLBRIDGE_AI_QUOTA_PER_HOUR", "default": 20, "type": "integer" },
+      "skillbridge.ai.max-question-length": { "env": "SKILLBRIDGE_AI_MAX_QUESTION_LENGTH", "default": 2000, "type": "integer" },
+      "skillbridge.ai.max-context-messages": { "env": "SKILLBRIDGE_AI_MAX_CONTEXT_MESSAGES", "default": 12, "type": "integer" },
+      "skillbridge.ai.max-context-chars": { "env": "SKILLBRIDGE_AI_MAX_CONTEXT_CHARS", "default": 4000, "type": "integer" }
+    }
+  },
+  "misconfiguration": {
+    "rule": "A misconfiguration NEVER falls back to the mock provider.",
+    "behaviour": "When provider=real and the api key or the base url is missing, the application refuses to START with a clear message. It does not start in mock mode. It does not answer from the mock. A silent downgrade would hide a broken deployment behind a working screen.",
+    "also": "When provider=real and the provider itself fails at runtime, the answer is AI005 (502) - an honest failure. It is NOT answered from the mock provider either.",
+    "test": "The suite asserts that provider=real without a key fails to start, and that a provider failure yields AI005 rather than a mock answer."
+  },
+  "logging": {
+    "rule": "The provider layer logs the provider name, the model, the outcome, the latency in milliseconds and the request id. It NEVER logs the system prompt, the user prompt, the question, the assembled context, the answer text, the api key, any part of the api key, or an Authorization header.",
+    "test": "The suite captures the log output of a call and asserts that none of the forbidden values appear in it."
+  },
+  "quota": {
+    "key": "the SHA-256 of the bearer token",
+    "whyNotTheMemberId": "The member id lives in the caller's profile, and the owner removed the profile from the AI context in v1. Reading it to key a counter would re-open the very door the owner closed. The token hash is a server-side, non-reversible key that requires no profile read.",
+    "knownLimitation": "A member who refreshes their token gets a fresh bucket. Documented in OWNER-DECISIONS.md (OD-16/OD-22 merged): this is a sandbox/demo implementation, NOT a production commitment.",
+    "storage": "in memory. A restart resets the counters.",
+    "scope": "The quota is enforced server-side. The client-side counter is a courtesy, never a limit."
+  },
+  "moderation": {
+    "hook": "AiModerationHook",
+    "default": "a no-op that accepts everything",
+    "honestStatement": "THE NO-OP HOOK PROVIDES NO MODERATION AT ALL. It is an interface with a placeholder implementation, so that a moderation policy can be added later without touching the caller. It does not filter, classify or refuse anything, and nothing in the sandbox should be described as moderated."
+  }
+}

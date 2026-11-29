@@ -1,0 +1,39 @@
+pattern,class,reason
+backend-impl/target/*,exclude,The Maven build output — it is produced by the build and never handed over
+frontend-impl/dist/*,exclude,The Vite build output — it is produced by the build and never handed over
+frontend-impl/node_modules/*,exclude,The installed dependencies — they are installed by npm install from package-lock.json
+handoff/*.zip,exclude,The archive itself — it is the RESULT of the packaging, not a part of it
+.env.example,deliver,The template of the local environment — every value in it is empty or a placeholder
+.gitignore,deliver,The sandbox's own ignore rules
+README.md,deliver,The entry point of the package
+HANDOFF.md,deliver,What Alaa gets, what he owns and what he must not touch
+OWNER-DECISIONS.md,deliver,The decisions that are NOT Alaa's to make
+CONTRACT-MAPPING.md,deliver,File by file: where every file goes in the real project
+contracts/*.json,deliver,The authoritative AI contracts — what to code against
+scenarios/*.json,deliver,The scenarios T-1..T-34 — the one source of truth for every suite
+scenarios/matrix.md,deliver,The readable view of the scenarios
+fixtures/*.json,deliver,Synthetic data only — invented members and an invented catalogue
+backend-impl/pom.xml,deliver,The dependency set of the AI backend (no PostgreSQL, no Flyway)
+backend-impl/VENDORED.md,deliver,The note about the copied contract classes
+backend-impl/run-mock.ps1,deliver,The launcher of the sandbox with the local double
+backend-impl/run-real.ps1,deliver,The launcher against a real provider (Windows)
+backend-impl/run-real.sh,deliver,The launcher against a real provider (macOS, Linux)
+backend-impl/src/main/java/com/skillbridge/backend/api/ai/*,deliver,THE AI PACKAGE — the backend deliverable
+backend-impl/src/main/java/com/skillbridge/backend/api/*,deliver,Verbatim copies of the project's contract classes — the compile set, never edited
+backend-impl/src/main/java/com/skillbridge/backend/api/auth/*,deliver,Verbatim copy of the project's shared bearer guard
+backend-impl/src/main/java/com/skillbridge/backend/sandbox/*,deliver,The sandbox doubles — the data double, the fixtures and the sandbox application
+backend-impl/src/main/resources/*,deliver,The sandbox configuration — ports, CORS and the skillbridge.ai.* block
+backend-impl/src/test/*,deliver,The scenarios as tests — the backend suite
+frontend-impl/package.json,deliver,The scripts of the frontend
+frontend-impl/package-lock.json,deliver,The pinned dependencies — the reproducibility of npm install
+frontend-impl/index.html,deliver,The harness entry
+frontend-impl/vite.config.js,deliver,The harness build (the dev server is on 5178)
+frontend-impl/src/services/*,deliver,The three AI modules and the four verbatim shared modules
+frontend-impl/src/store/*,deliver,The AI store
+frontend-impl/harness/*,deliver,The disposable harness — one button per state
+frontend-impl/scripts/*,deliver,The frontend tests and the browser check
+integration/*.md,deliver,The landing instructions and the AI-relevant regions of the two surfaces
+handoff/*.md,deliver,This handoff package
+handoff/*.csv,deliver,The manifest rules — the machine-readable classification
+handoff/*.ps1,deliver,The manifest scripts — the verification and the packaging
+handoff/delivered-files.txt,deliver,The exact list the verification produced — the evidence of the manifest

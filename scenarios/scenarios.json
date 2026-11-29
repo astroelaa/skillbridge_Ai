@@ -1,0 +1,324 @@
+{
+  "version": "1.0",
+  "name": "The SkillBridge AI scenarios",
+  "note": "One source of truth. The backend suite, the frontend suite and the browser script all read this file, so a change to a scenario is a change everywhere.",
+  "layers": {
+    "backend": "sandbox-ai/backend-impl (JUnit)",
+    "frontend": "sandbox-ai/frontend-impl (node --test)",
+    "browser": "sandbox-ai/frontend-impl/scripts/qa (CDP)"
+  },
+  "fixtures": {
+    "activeToken": "sandbox-token-active",
+    "suspendedToken": "sandbox-token-suspended",
+    "unknownToken": "sandbox-token-unknown",
+    "otherMemberToken": "sandbox-token-other",
+    "note": "These are synthetic tokens of the sandbox's data double. They are not credentials for anything."
+  },
+  "scenarios": [
+    {
+      "id": "T-1",
+      "layer": "backend",
+      "title": "A valid token and a valid question",
+      "action": "POST /api/ai/messages with the active token and the question 'How do I use useEffect?'",
+      "expected": { "status": 200, "body": { "fallbackUsed": false, "hasRequestId": true, "hasAnswer": true, "model": "the configured model" } },
+      "providerCalled": true,
+      "asserts": [
+        "the body carries no e-mail address of the caller",
+        "the body carries no UUID of the caller",
+        "the body carries no sessionId",
+        "the requestId is the server's, not the caller's"
+      ]
+    },
+    {
+      "id": "T-2",
+      "layer": "backend",
+      "title": "No token",
+      "action": "POST /api/ai/messages with no Authorization header",
+      "expected": { "status": 401, "code": "AI002" },
+      "providerCalled": false,
+      "asserts": ["the provider was not called", "the code is AI002 and not MISSING_AUTHORIZATION_HEADER"]
+    },
+    {
+      "id": "T-3",
+      "layer": "backend",
+      "title": "A token for a suspended member",
+      "action": "POST /api/ai/messages with the suspended token",
+      "expected": { "status": 403, "code": "AI003" },
+      "providerCalled": false,
+      "asserts": ["the provider was not called", "the rule came from the database's refusal (SQLSTATE SB062), not from a re-derived rule"]
+    },
+    {
+      "id": "T-4",
+      "layer": "backend",
+      "title": "THE PRIVACY BOUNDARY",
+      "action": "POST /api/ai/messages with the active token and the context selectors skills, requests, sessions, wallet; the outbound provider payload is captured",
+      "expected": { "status": 200, "capturedPayload": { "contains": ["the caller's own skills"], "doesNotContain": ["an e-mail address", "the first name", "the bio", "the country", "the gender", "the date of birth", "the free-text message of a request", "a ledger row", "a dispute record", "the id of another member", "another member's data"] } },
+      "providerCalled": true,
+      "asserts": ["the assertion is made on the CAPTURED OUTBOUND REQUEST, not on a code review"]
+    },
+    {
+      "id": "T-5",
+      "layer": "backend",
+      "title": "A blank question",
+      "action": "POST /api/ai/messages with the active token and the question '   '",
+      "expected": { "status": 400, "code": "AI001" },
+      "providerCalled": false
+    },
+    {
+      "id": "T-6",
+      "layer": "backend",
+      "title": "An oversized question",
+      "action": "POST /api/ai/messages with the active token and a question of 2001 characters",
+      "expected": { "status": 400, "code": "AI001" },
+      "providerCalled": false
+    },
+    {
+      "id": "T-7",
+      "layer": "backend",
+      "title": "A provider timeout",
+      "action": "the mock provider is set to the timeout outcome",
+      "expected": { "status": 502, "code": "AI005" },
+      "providerCalled": true,
+      "asserts": ["the mock provider is NOT used to answer: the answer must not come from the mock", "the failure is honest"]
+    },
+    {
+      "id": "T-8",
+      "layer": "backend",
+      "title": "The quota exhausted",
+      "action": "the caller has already used skillbridge.ai.quota-per-hour calls",
+      "expected": { "status": 429, "code": "AI004" },
+      "providerCalled": false
+    },
+    {
+      "id": "T-9",
+      "layer": "backend",
+      "title": "The feature disabled in the deployment",
+      "action": "skillbridge.ai.enabled is false",
+      "expected": { "status": 503, "code": "AI006" },
+      "providerCalled": false
+    },
+    {
+      "id": "T-10",
+      "layer": "backend",
+      "title": "A context selector the client forged",
+      "action": "the request carries context.skills = { memberId: <another member's id> } and an unknown context key",
+      "expected": { "status": 200 },
+      "providerCalled": true,
+      "asserts": ["the injected value is ignored", "the outbound payload contains no foreign id", "the unknown key is ignored"]
+    },
+    {
+      "id": "T-11",
+      "layer": "backend",
+      "title": "The provider returns a refusal or an unsafe answer",
+      "action": "the mock provider is set to the refusal outcome",
+      "expected": { "status": 502, "code": "AI005" },
+      "providerCalled": true,
+      "asserts": ["the moderation hook is consulted", "the no-op hook accepts it, and the fact that the hook does nothing is documented, not hidden"]
+    },
+    {
+      "id": "T-12",
+      "layer": "frontend",
+      "title": "Real mode, a signed-in member",
+      "action": "aiApi.ask with a token present and demo mode off",
+      "expected": { "httpCalls": 1, "path": "/api/ai/messages", "renders": "the server's answer" }
+    },
+    {
+      "id": "T-13",
+      "layer": "frontend",
+      "title": "Real mode, no token",
+      "action": "aiApi.ask with no token",
+      "expected": { "httpCalls": 0, "result": { "fallbackUsed": true, "model": null } },
+      "asserts": ["no provider quota is consumed", "the result says it is a fallback"]
+    },
+    {
+      "id": "T-14",
+      "layer": "frontend",
+      "title": "Demo mode",
+      "action": "aiApi.ask while demoMode() is true",
+      "expected": { "httpCalls": 0, "result": { "fallbackUsed": true } },
+      "asserts": ["the request layer is asserted NOT to be called at all"]
+    },
+    {
+      "id": "T-15",
+      "layer": "frontend",
+      "title": "A 401 from the server",
+      "action": "the server answers 401 with AI002",
+      "expected": { "tokenCleared": true, "routedTo": "/login", "result": { "fallbackUsed": false } },
+      "asserts": ["the fallback is NOT silently used", "one renewal and one retry at most"]
+    },
+    {
+      "id": "T-16",
+      "layer": "frontend",
+      "title": "A 429",
+      "action": "the server answers 429 with AI004",
+      "expected": { "result": { "fallbackUsed": true }, "notice": "the quota notice" },
+      "asserts": ["the fallback is offered only because it is local"]
+    },
+    {
+      "id": "T-17",
+      "layer": "frontend",
+      "title": "A 502 or 503",
+      "action": "the server answers 502 with AI005, then 503 with AI006",
+      "expected": { "result": { "fallbackUsed": true } },
+      "asserts": ["the fallback answer is labelled"]
+    },
+    {
+      "id": "T-18",
+      "layer": "frontend",
+      "title": "The two surfaces agree",
+      "action": "the same question is asked through the page module and through the floating panel module",
+      "expected": { "sameAnswer": true },
+      "asserts": ["there is ONE scripted matcher module and both surfaces use it"]
+    },
+    {
+      "id": "T-19",
+      "layer": "frontend",
+      "title": "The prototype labels",
+      "action": "the answer is rendered while the assistant is still scripted",
+      "expected": { "prototypeNoteRendered": true, "prototypeBadgeRendered": true },
+      "asserts": ["the note and the badge are still rendered", "the fallback is never presented as a model answer"]
+    },
+    {
+      "id": "T-20",
+      "layer": "frontend",
+      "title": "The AI creates no CORE state",
+      "action": "the assistant's path is exercised in full",
+      "expected": { "sessionsCreated": 0, "requestsCreated": 0, "payments": 0, "notifications": 0 }
+    },
+    {
+      "id": "T-21",
+      "layer": "browser",
+      "title": "/ai-chat in Real mode",
+      "action": "the harness asks a question against the running backend",
+      "expected": { "answerFromServer": true }
+    },
+    {
+      "id": "T-22",
+      "layer": "browser",
+      "title": "The floating assistant",
+      "action": "the same question is asked through the floating panel of the harness",
+      "expected": { "answerFromServer": true, "sameAnswerAsT21": true }
+    },
+    {
+      "id": "T-23",
+      "layer": "browser",
+      "title": "The network tab",
+      "action": "every request the page makes is recorded",
+      "expected": { "requestsToAiMessages": 1, "carriesBearerHeader": true, "carriesProviderKey": false },
+      "asserts": ["exactly ONE request to /api/ai/messages", "no provider key is anywhere in the browser"]
+    }
+  ],
+  "additionalBackendScenarios": [
+    {
+      "id": "T-24",
+      "layer": "backend",
+      "title": "The forbidden functions are never callable",
+      "action": "the data double is asked for every tier-3 function",
+      "expected": { "everyTier3CallThrows": true },
+      "asserts": ["LIST_MY_TRANSACTIONS, LIST_MY_DISPUTES, LIST_EXCHANGE_TURNS, GET_MY_PROFILE and every ADMIN_* function refuse"]
+    },
+    {
+      "id": "T-25",
+      "layer": "backend",
+      "title": "Nothing sensitive is logged",
+      "action": "the log output of a full call is captured",
+      "expected": { "questionAbsent": true, "contextAbsent": true, "answerAbsent": true, "keyAbsent": true },
+      "asserts": ["the question, the topic text, the assembled context, the answer text and the api key are all absent from the logs"]
+    },
+    {
+      "id": "T-26",
+      "layer": "backend",
+      "title": "A misconfiguration never falls back to the mock",
+      "action": "the application is started with provider=real and no api key",
+      "expected": { "starts": false, "message": "a clear message naming the missing key" },
+      "asserts": ["the application refuses to start", "it does not start in mock mode", "it never answers from the mock provider"]
+    },
+    {
+      "id": "T-27",
+      "layer": "backend",
+      "title": "The response size limit holds",
+      "action": "the mock provider returns a body larger than skillbridge.ai.max-response-bytes",
+      "expected": { "status": 502, "code": "AI005" },
+      "asserts": ["the oversized body is refused rather than read into memory"]
+    },
+    {
+      "id": "T-28",
+      "layer": "backend",
+      "title": "The stateless release carries no session id",
+      "action": "a request that carries sessionId is answered",
+      "expected": { "status": 200, "requestCarriesSessionId": false, "responseCarriesSessionId": false }
+    },
+    {
+      "id": "T-29",
+      "layer": "backend",
+      "title": "The provider is chosen, never defaulted",
+      "action": "the application is started with a missing, an unknown and a sandbox-only provider setting",
+      "expected": { "missingProviderStarts": false, "unknownProviderStarts": false, "mockOutsideASandboxStarts": false },
+      "asserts": [
+        "a deployment without SKILLBRIDGE_AI_PROVIDER refuses to start and the message names the setting",
+        "a deployment with an unknown provider name refuses to start and the message names the value",
+        "the mock provider is refused outside a sandbox, a test or a demo"
+      ]
+    },
+    {
+      "id": "T-30",
+      "layer": "backend",
+      "title": "A failure of the real provider is never answered from the mock",
+      "action": "the provider=real deployment is asked, and the local fake provider answers with an error status",
+      "expected": { "status": 502, "code": "AI005", "mockProviderRegistered": false },
+      "asserts": [
+        "the failure of the provider is AI005 and nothing else",
+        "the scripted answer of the mock is not in the body",
+        "there is no mock provider registered next to the real one"
+      ]
+    },
+    {
+      "id": "T-31",
+      "layer": "backend",
+      "title": "The projection is the privacy boundary, and it is proved on its own",
+      "action": "the context builder is handed rows that carry e-mail, name, other member's id, free text and ledger rows",
+      "expected": { "everyFieldOnTheAllowlist": true, "forbiddenValuesAbsent": true },
+      "asserts": [
+        "every field of every served row is on the allowlist of its category, by name",
+        "the values of the forbidden fields are absent, not only their names",
+        "the negative control proves the fixture really carries the forbidden values inside the served rows"
+      ]
+    },
+    {
+      "id": "T-32",
+      "layer": "backend",
+      "title": "The allowlist is checked with a detector, not with the absence of a failure",
+      "action": "a full request is made with the four categories, and the functions the gateway was asked for are recorded",
+      "expected": { "calledFunctions": ["GET_MY_SKILLS", "LIST_MY_REQUESTS", "LIST_MY_SESSIONS", "GET_MY_WALLET"] },
+      "asserts": [
+        "a forbidden call is recorded as well as refused",
+        "a full request calls exactly the four functions of the allowlist and no other one",
+        "a request without context resolves the caller and nothing else"
+      ]
+    },
+    {
+      "id": "T-33",
+      "layer": "backend",
+      "title": "The key and the address of the provider travel nowhere",
+      "action": "the real adapter answers with an error, and the body and the logs are read",
+      "expected": { "keyInBody": false, "keyInLogs": false, "addressInBody": false, "addressInLogs": false },
+      "asserts": [
+        "neither the api key nor the address of the provider is in the body",
+        "neither of them is in a log line",
+        "the body of the provider, which echoed both of them back, is not carried over"
+      ]
+    },
+    {
+      "id": "T-34",
+      "layer": "frontend",
+      "title": "The three kinds of a line are told apart",
+      "action": "the store is asked for a model answer, a refusal and a scripted fallback",
+      "expected": { "kinds": ["model", "refusal", "fallback"] },
+      "asserts": [
+        "a refusal is a refusal and never carries the label of a model answer",
+        "a 401 is a refusal and is never answered around",
+        "the harness draws the three kinds with three different labels"
+      ]
+    }
+  ]
+}

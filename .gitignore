@@ -1,0 +1,19 @@
+# The local secret file. NEVER committed.
+.env
+.env.*
+!.env.example
+
+# Build output
+target/
+dist/
+node_modules/
+
+# The handoff archive — it is produced by handoff/build-handoff.ps1
+handoff/*.zip
+
+# Logs
+*.log
+
+# Python
+__pycache__/
+.pytest_cache/

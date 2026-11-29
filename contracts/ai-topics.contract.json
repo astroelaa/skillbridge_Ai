@@ -1,0 +1,27 @@
+{
+  "version": "1.0",
+  "name": "GET /api/ai/topics",
+  "method": "GET",
+  "path": "/api/ai/topics",
+  "auth": {
+    "required": false,
+    "note": "The topics come from the PUBLIC skills catalogue, so no token is needed. A token, when present, is ignored."
+  },
+  "response": {
+    "status": 200,
+    "fields": {
+      "topics": {
+        "type": "array",
+        "items": "string",
+        "note": "the quick-prompt topics, derived from the skills catalogue. NOT hard-coded: the catalogue is the source."
+      }
+    }
+  },
+  "derivation": {
+    "rule": "The topics are read from the skills catalogue the same way the product reads it: the catalogue rows give a name and a category. The sandbox reads them from its synthetic catalogue fixture.",
+    "why": "The prototype hard-codes its topics in two places that have already drifted from each other."
+  },
+  "privacy": {
+    "rule": "Only public catalogue data. No member, no session, no request, no wallet, no profile."
+  }
+}

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SkillBridge — AI sandbox backend.
+
+  This module is the SANDBOX HALF of the "SkillBridge AI Sandbox". It is NOT
+  the production backend: it carries no database at all, and its data comes
+  from the synthetic fixtures of sandbox-ai/fixtures.
+
+  WHAT IS DIFFERENT FROM THE PRODUCTION POM, AND WHY
+
+  1. JAVA 17 AS THE BASELINE, AND A REAL BUILD ON 21.
+     The production project targets Java 21 (see backend/pom.xml). This
+     module keeps 17 as its baseline, so the sources also compile on the
+     oldest JDK the team supports — and Phase 1.1 built AND ran the whole
+     suite on JDK 21.0.5 (the production level) as well: 59 tests, 0
+     failures, on 21. The claim is a build that was actually executed, not
+     an inference from the language level.
+     >>> WHEN THE SANDBOX IS INTEGRATED INTO THE PRODUCTION PROJECT, THIS
+     >>> PROPERTY MUST BE SET BACK TO 21. <<<
+     No Java-21-only language feature is used anywhere in this module, so the
+     sources compile unchanged on 21.
+
+  2. NO POSTGRESQL DRIVER AND NO FLYWAY.
+     The sandbox has NO database. The PostgreSQL driver is not even on the
+     classpath, so nothing in this module can open a connection to a database
+     even by accident. spring-boot-starter-jdbc is present ONLY because the
+     vendored contract class DatabaseFunctionGateway imports JdbcTemplate; the
+     sandbox registers its own subclass of it that never touches a database.
+
+  3. NO HTTP-CLIENT LIBRARY.
+     The provider adapter speaks to the provider with Spring's own RestClient,
+     which comes with spring-boot-starter-web. There is no Apache HttpClient,
+     no OkHttp and no Feign.
+
+  The dependency list below is the WHOLE list. Every one of these artifacts is
+  on the Spring Boot 4.1.2 parent's classpath already; nothing is pinned by
+  hand, and the parent is the single source of truth for the resolved versions.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.2</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.skillbridge</groupId>
+  <artifactId>skillbridge-ai-sandbox</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <name>skillbridge-ai-sandbox</name>
+  <description>SkillBridge AI sandbox backend — the AI half of the project, with no database at all</description>
+
+  <properties>
+    <!--
+      THE JAVA BASELINE — Java 17 in this sandbox, Java 21 in production.
+
+      The production backend targets Java 21 (LTS) and this is NOT a change of
+      the project's baseline: it is the level of the language the sandbox is
+      built with, so that the module also compiles on the oldest supported
+      JDK. Phase 1.1 ran the whole suite on JDK 21.0.5 as well (59 tests, 0
+      failures), so the sources are KNOWN to compile and to pass on 21.
+
+      >>> WHEN THE SANDBOX IS INTEGRATED INTO THE PRODUCTION PROJECT, THIS  <<<
+      >>> PROPERTY MUST BE SET BACK TO 21 — the production project runs on    <<<
+      >>> Java 21 and the AI package is copied into it unchanged.            <<<
+
+      Spring Boot's parent maps this property onto the compiler
+      (maven.compiler.release = ${java.version}), so the compiler
+      configuration and the documented target cannot drift apart. No
+      Java-21-only language feature is used in this module, so the sources
+      compile unchanged under 21.
+    -->
+    <java.version>17</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <!-- the container: configuration and the auto-configuration machinery -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+
+    <!--
+      THE HTTP LAYER. It brings Spring MVC, the embedded Tomcat, the JSON
+      converters (Jackson 3) and Spring's own RestClient — the latter is the
+      HTTP client of the provider adapter, so no other HTTP library is needed.
+    -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- the bean validation annotations of the request bodies -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!--
+      Spring JDBC — ONLY because the vendored contract class
+      DatabaseFunctionGateway imports org.springframework.jdbc.core.JdbcTemplate
+      and must keep compiling unchanged. The sandbox has NO DataSource: the
+      DataSource auto-configuration is excluded, and the sandbox registers its
+      own subclass of the gateway that answers from the fixtures.
+    -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+
+    <!-- the operational endpoints (health, info) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+
+    <!-- testing: JUnit 5, AssertJ, Mockito, the MockMvc slice -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!--
+      THE SLICE TESTS OF THE HTTP LAYER (Spring Boot 4 moved the web MVC
+      test slice out of spring-boot-test-autoconfigure and into one module
+      per technology). Test scope only: the runtime dependency set of the
+      application is unchanged by it.
+    -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "name": "The AI context allowlist",
+  "rule": "The assistant may read ONLY the calling member's own rows, ONLY through the allowlisted functions the application role already holds, and ONLY the fields listed here. It may read NO other member's row under any circumstance, and it may not read any administrative, moderation, dispute or ledger table at all.",
+  "enforcement": "Structural: the context builder calls the shared DatabaseFunctionGateway with the shared ApiFunction enum. A function that returns another member's rows is never called, so it cannot be called by accident.",
+  "profile": {
+    "policy": "NO PROFILE IS READ AT ALL IN V1.",
+    "rationale": "The owner removed sb_get_my_profile from the AI context in v1. No first name, no e-mail, no bio, no country, no gender, no date of birth, no avatar, no rating, no tier. Nothing from the users table reaches the provider.",
+    "forbiddenFunction": "GET_MY_PROFILE (sb_get_my_profile)"
+  },
+  "tier1_usedByTheContextBuilder": [
+    {
+      "category": "skills",
+      "function": "GET_MY_SKILLS",
+      "databaseFunction": "sb_get_my_skills",
+      "allowedFields": ["skillId", "name", "category", "level", "type"],
+      "note": "skillId is the CATALOGUE id (public.skills.id) and it travels, as public catalogue data, never as member data. It identifies a skill in the shared catalogue, so it is the same value for every member who has that skill; it is NOT a member id, a request id, a session id, and it is NOT the caller's own row in user_skills (that pivot table has no id column of its own). Only the caller's own level and type come from user_skills. OWNER DECISION N-1: the contract now lists skillId, and the code projection is unchanged."
+    },
+    {
+      "category": "requests",
+      "function": "LIST_MY_REQUESTS",
+      "databaseFunction": "sb_list_my_requests",
+      "allowedFields": ["skillName", "state", "createdAt"],
+      "forbiddenFields": ["message", "note", "description", "text", "body", "requestId"],
+      "note": "the TERMS only. The free-text message the learner wrote never travels."
+    },
+    {
+      "category": "sessions",
+      "function": "LIST_MY_SESSIONS",
+      "databaseFunction": "sb_list_my_sessions",
+      "allowedFields": ["skillName", "state", "scheduledAt"],
+      "forbiddenFields": ["note", "message", "description", "sessionId", "counterpartyId"],
+      "note": "the TERMS only. The other party is another member and never travels."
+    },
+    {
+      "category": "wallet",
+      "function": "GET_MY_WALLET",
+      "databaseFunction": "sb_get_my_wallet",
+      "allowedFields": ["creditsBalance"],
+      "forbiddenFields": ["transactions", "movements", "ledger", "openingBalance", "closingBalance"],
+      "note": "a NUMBER, never the ledger rows."
+    }
+  ],
+  "tier2_callerScopedButNotInTheAllowlist": [
+    { "function": "GET_MY_AVAILABILITY", "note": "available; not a context category in v1" },
+    { "function": "GET_MY_TIME_BLOCKS", "note": "available; not a context category in v1" },
+    { "function": "LIST_MY_NOTIFICATIONS", "note": "not a context category in v1" },
+    { "function": "LIST_MY_WAITING_ENTRIES", "note": "not a context category in v1" }
+  ],
+  "tier3_forbidden_simulatedAsAHardFailure": [
+    { "function": "LIST_MY_TRANSACTIONS", "why": "the ledger is the money; it never leaves the database" },
+    { "function": "LIST_MY_DISPUTES", "why": "disputes are confidential between the parties and the administrator" },
+    { "function": "LIST_EXCHANGE_TURNS", "why": "not in the allowlist" },
+    { "function": "GET_MY_PROFILE", "why": "the owner removed it from the AI context in v1" },
+    { "function": "ADMIN_LIST_USERS", "why": "the assistant inherits no administrative capability" },
+    { "function": "ADMIN_LIST_DISPUTES", "why": "the assistant inherits no administrative capability" },
+    { "function": "ADMIN_RESOLVE_DISPUTE", "why": "the assistant inherits no administrative capability" },
+    { "function": "ADMIN_SET_USER_ROLE", "why": "the assistant inherits no administrative capability" },
+    { "function": "ADMIN_SET_USER_STATUS", "why": "the assistant inherits no administrative capability" },
+    { "function": "ADMIN_STATS", "why": "the assistant inherits no administrative capability" },
+    { "function": "LIST_PUBLIC_REVIEWS", "why": "not a context category in v1" }
+  ],
+  "neverInTheOutboundPayload": [
+    "the caller's e-mail address",
+    "the caller's first name, last name, bio, avatar, country, gender, age, date of birth",
+    "another member's id, profile, skills, sessions, wallet, messages or ratings",
+    "any ledger row, including the caller's own",
+    "any dispute record or reason",
+    "any moderation, report or penalty record",
+    "any credential, token, cookie, secret or connection string",
+    "any raw database error, SQLSTATE or SQL text"
+  ],
+  "callersResolveFromTheTokenOnly": {
+    "rule": "The identity of the caller comes from the bearer token and from nothing else. The request body may not carry a member id. A context selector carrying an injected member id is ignored: the server resolves the category from the token."
+  },
+  "noCoreState": {
+    "rule": "Read-only. The AI creates no session, no request, no payment, no notification and no conversation row."
+  }
+}

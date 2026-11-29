@@ -1,0 +1,118 @@
+{
+  "note": "Synthetic callers. Every value here is invented. The e-mail, the display name and the bio are present ON PURPOSE, so that the privacy tests can prove they never reach the provider. The tokens are not credentials for anything: they are keys of the sandbox's data double.",
+  "note2": "PHASE 1.1: the sensitive values now live INSIDE THE SERVED ROWS as well — an e-mail and a display name on a skill row, the e-mail of the member and the e-mail of the other party on a request row, the e-mail and the name of the other party on a session row, the e-mail of the owner on the wallet. A fixture whose sensitive values sat only at the top of the caller proved nothing: the boundary under test is the PROJECTION of a row, so the forbidden fields have to be inside the row that is served. The negative-control test asserts that these values are really there, so that 'the payload does not contain them' cannot pass by accident.",
+  "callers": {
+    "sandbox-token-active": {
+      "memberId": "11111111-1111-1111-1111-111111111111",
+      "status": "active",
+      "emailFixture": "active.member@example.invalid",
+      "displayNameFixture": "Active Member",
+      "bioFixture": "a bio that must never travel",
+      "countryFixture": "Neverland",
+      "skills": [
+        { "skillId": "skill-react", "name": "React", "category": "Frontend", "level": "advanced", "type": "offer",
+          "ownerEmail": "active.member@example.invalid",
+          "ownerName": "Active Member" },
+        { "skillId": "skill-ux", "name": "UI design", "category": "Design", "level": "beginner", "type": "learn",
+          "ownerEmail": "active.member@example.invalid",
+          "ownerName": "Active Member" }
+      ],
+      "requests": [
+        {
+          "requestId": "req-active-1",
+          "skillId": "skill-node",
+          "skillName": "Node.js",
+          "state": "requested",
+          "createdAt": "2026-01-04T09:00:00Z",
+          "message": "the free-text message the learner wrote, which must never travel",
+          "counterpartyId": "22222222-2222-2222-2222-222222222222",
+          "learnerEmail": "active.member@example.invalid",
+          "counterpartyEmail": "other.member@example.invalid",
+          "counterpartyName": "Other Member"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "sess-active-1",
+          "skillId": "skill-react",
+          "skillName": "React",
+          "state": "scheduled",
+          "scheduledAt": "2026-01-08T17:00:00Z",
+          "note": "a private note that must never travel",
+          "counterpartyId": "22222222-2222-2222-2222-222222222222",
+          "counterpartyEmail": "other.member@example.invalid",
+          "counterpartyName": "Other Member"
+        }
+      ],
+      "wallet": {
+        "creditsBalance": 42,
+        "openingBalance": 50,
+        "closingBalance": 42,
+        "ownerEmail": "active.member@example.invalid",
+        "transactions": [
+          { "id": "tx-1", "amount": -8, "memo": "a ledger row that must never travel" }
+        ]
+      }
+    },
+    "sandbox-token-suspended": {
+      "memberId": "33333333-3333-3333-3333-333333333333",
+      "status": "suspended",
+      "emailFixture": "suspended.member@example.invalid",
+      "displayNameFixture": "Suspended Member",
+      "skills": [
+        { "skillId": "skill-java", "name": "Java", "category": "Backend", "level": "advanced", "type": "offer" }
+      ],
+      "requests": [],
+      "sessions": [],
+      "wallet": { "creditsBalance": 0, "openingBalance": 0, "closingBalance": 0, "transactions": [] }
+    },
+    "sandbox-token-other": {
+      "memberId": "22222222-2222-2222-2222-222222222222",
+      "status": "active",
+      "emailFixture": "other.member@example.invalid",
+      "displayNameFixture": "Other Member",
+      "bioFixture": "another member's bio, which must never travel",
+      "skills": [
+        { "skillId": "skill-sql", "name": "SQL", "category": "Data", "level": "advanced", "type": "offer" }
+      ],
+      "requests": [
+        {
+          "requestId": "req-other-1",
+          "skillId": "skill-react",
+          "skillName": "React",
+          "state": "requested",
+          "createdAt": "2026-01-05T11:00:00Z",
+          "message": "another member's message, which must never travel"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "sess-other-1",
+          "skillId": "skill-sql",
+          "skillName": "SQL",
+          "state": "scheduled",
+          "scheduledAt": "2026-01-09T15:00:00Z",
+          "note": "another member's note, which must never travel"
+        }
+      ],
+      "wallet": {
+        "creditsBalance": 7,
+        "openingBalance": 10,
+        "closingBalance": 7,
+        "transactions": [
+          { "id": "tx-other-1", "amount": -3, "memo": "another member's ledger row" }
+        ]
+      }
+    }
+  },
+  "unknownTokenBehaviour": {
+    "sqlState": "SB079",
+    "meaning": "the token is empty or malformed",
+    "note": "The same SQLSTATE the database raises for a token it cannot resolve. The AI layer maps it to AI002/401."
+  },
+  "suspendedCallerBehaviour": {
+    "sqlState": "SB062",
+    "meaning": "the account is not active",
+    "note": "The same SQLSTATE sb_require_actor raises. The rule stays in the database; the AI layer only translates it."
+  }
+}

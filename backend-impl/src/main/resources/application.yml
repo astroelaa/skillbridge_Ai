@@ -1,0 +1,88 @@
+# =====================================================================
+# The sandbox of the SkillBridge assistant.
+#
+# There is NO DATABASE here. The auto-configuration of the DataSource
+# is excluded, the PostgreSQL driver is not on the classpath, and the
+# data comes from the synthetic fixtures of sandbox-ai/fixtures.
+# =====================================================================
+server:
+  port: 8081
+
+spring:
+  application:
+    name: skillbridge-ai-sandbox
+  # There is no DataSource in this application, and there is no way to
+  # get one: the exclusion is here as well as on the application class.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+skillbridge:
+  api:
+    # The prefix of the routes is the project's own: /api. The origins
+    # are the ones of the development server of the frontend.
+    #
+    # The harness of the sandbox runs on 5178 (see
+    # frontend-impl/vite.config.js), so BOTH the localhost and the
+    # 127.0.0.1 spelling of that origin are listed here. The origins are
+    # a list, never a wildcard.
+    prefix: /api
+    cors-origins: http://localhost:5178,http://127.0.0.1:5178
+
+  ai:
+    # The assistant is OFF by default. A deployment turns it on.
+    enabled: false
+    # THE PROVIDER IS NOT CHOSEN HERE. There is no default provider:
+    # mock = the deterministic local double (a sandbox tool), real = a
+    # provider reached from the server only. A deployment that starts
+    # without choosing one REFUSES TO START with a sentence that names
+    # SKILLBRIDGE_AI_PROVIDER (see AiProviderGuard). The sandbox profile
+    # (application-sandbox.yml) chooses the mock explicitly.
+    provider: ""
+    # The model identifier of the provider. Empty means "none configured".
+    model: ""
+    # The base url of the provider. It comes from the environment.
+    base-url: ""
+    # THE API KEY IS EMPTY HERE, AND IT STAYS EMPTY HERE.
+    # It is read from SKILLBRIDGE_AI_API_KEY in the environment of the
+    # deployment, and from nowhere else. It is never written into a
+    # source file, never written into this file, never bundled and never
+    # sent to the browser.
+    api-key: ""
+    # The two timeouts of the adapter.
+    connect-timeout-ms: 5000
+    read-timeout-ms: 20000
+    # A provider response larger than this is refused and never read
+    # into memory.
+    max-response-bytes: 262144
+    # The answer is cut to this many characters.
+    max-answer-chars: 8000
+    # How many calls one caller may make in one hour.
+    quota-per-hour: 20
+    # The longest question the assistant accepts, measured after trimming.
+    max-question-length: 2000
+    # The limits of the assembled context.
+    max-context-messages: 12
+    max-context-chars: 4000
+    # The settings of the local double. The mock is only ever used in a
+    # sandbox, a test or a demo.
+    mock:
+      # The outcome of the mock provider: ok, timeout, error, refusal,
+      # unsafe or oversized. The tests choose it.
+      outcome: ok
+      # Whether this deployment may use the mock provider even when it
+      # declares no sandbox profile. FALSE here: the mock is a sandbox
+      # tool, and a production deployment that asks for it fails the
+      # start-up instead of answering with a scripted sentence.
+      allow: false
+
+  sandbox:
+    # The fixtures of the sandbox, relative to the working directory.
+    fixtures-dir: ../fixtures
+
+logging:
+  level:
+    # The AI layer logs the request id, the outcome, the provider, the
+    # model, the latency and the SIZE of things. It never logs the
+    # question, the topic, the context, the answer or a key.
+    com.skillbridge.backend.api.ai: INFO

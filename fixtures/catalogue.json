@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic catalogue. Public data only: an id, a name, a category. No member data.",
+  "skills": [
+    { "id": "skill-react", "name": "React", "category": "Frontend" },
+    { "id": "skill-node", "name": "Node.js", "category": "Backend" },
+    { "id": "skill-sql", "name": "SQL", "category": "Data" },
+    { "id": "skill-ux", "name": "UI design", "category": "Design" },
+    { "id": "skill-java", "name": "Java", "category": "Backend" }
+  ]
+}

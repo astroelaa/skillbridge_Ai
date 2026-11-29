@@ -1,0 +1,308 @@
+/*
+ * The harness styles.
+ *
+ * Plain CSS on purpose: the sandbox has no Tailwind and no design system.
+ * The class names of the production bubbles are kept as they are, so the
+ * markup of the stub reads like the markup of the real thing.
+ */
+
+:root {
+  --sb-bg: #f6f7f9;
+  --sb-card: #ffffff;
+  --sb-border: #dfe3e8;
+  --sb-text: #1c2430;
+  --sb-muted: #6b7480;
+  --sb-brand: #1f7a5a;
+  --sb-danger: #a32626;
+  --sb-danger-bg: #fdecec;
+  --sb-warn-bg: #fdf5e2;
+  --sb-warn: #7a5b12;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+code {
+  background: #eceff3;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.sb-harness {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.sb-harness-header h1 {
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.sb-muted {
+  color: var(--sb-muted);
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.sb-scenarios {
+  background: var(--sb-card);
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 20px 0;
+}
+
+.sb-scenarios h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.sb-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sb-border);
+  background: var(--sb-card);
+  color: var(--sb-text);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--sb-brand);
+}
+
+.sb-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--sb-muted);
+}
+
+.sb-field input,
+.sb-composer input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--sb-text);
+}
+
+.sb-field input {
+  flex: 1;
+}
+
+.sb-surfaces {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .sb-surfaces {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sb-surface {
+  background: var(--sb-card);
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.sb-surface h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.sb-surface-floating {
+  position: relative;
+}
+
+.sb-labels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sb-badge {
+  background: var(--sb-warn-bg);
+  color: var(--sb-warn);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sb-badge-label {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.sb-note {
+  background: var(--sb-warn-bg);
+  color: var(--sb-warn);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+
+.sb-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 120px;
+}
+
+.sb-composer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sb-composer input {
+  flex: 1;
+}
+
+.sb-notice {
+  background: #eef4ff;
+  color: #234;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+
+.sb-error {
+  background: var(--sb-danger-bg);
+  color: var(--sb-danger);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+
+/* ---- the bubble (the stub of the shared ChatMessage) ---- */
+
+.sb-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.sb-row-mine {
+  justify-content: flex-end;
+}
+
+.sb-row-theirs {
+  justify-content: flex-start;
+}
+
+.sb-row-with-actions {
+  padding-bottom: 18px;
+}
+
+.sb-avatar-slot {
+  flex: 0 0 30px;
+  width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sb-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--sb-brand);
+  color: #fff;
+  font-size: 11px;
+}
+
+.sb-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 78%;
+}
+
+.sb-row-mine .sb-column {
+  align-items: flex-end;
+}
+
+.sb-bubble {
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sb-card);
+  border: 1px solid var(--sb-border);
+}
+
+.sb-tone-ai {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.08);
+}
+
+.sb-bubble[data-state="failed"] {
+  background: var(--sb-danger-bg);
+  color: var(--sb-danger);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.sb-row-mine .sb-bubble {
+  background: var(--sb-brand);
+  color: #fff;
+  border-color: transparent;
+}
+
+.sb-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sb-at {
+  margin: 4px 0 0;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.sb-actions {
+  position: absolute;
+  top: 100%;
+  margin-top: 4px;
+}
+
+.sb-answer-label {
+  font-size: 11px;
+  color: var(--sb-muted);
+}

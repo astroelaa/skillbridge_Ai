@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "name": "SkillBridge AI error codes",
+  "note": "These are APPLICATION codes, not SQLSTATEs. They travel through ApiException -> ApiExceptionHandler -> the project envelope. SqlStateMapper is NOT modified and must NOT be modified: it maps SQLSTATEs, and these codes have no SQLSTATE.",
+  "envelope": {
+    "shape": {
+      "error": {
+        "code": "string",
+        "message": "string",
+        "status": "number",
+        "path": "string",
+        "timestamp": "string",
+        "details": "object"
+      }
+    },
+    "rule": "The client must never show a body that is not this envelope."
+  },
+  "codes": [
+    {
+      "code": "AI001",
+      "status": 400,
+      "meaning": "The request is malformed: a blank question, or a question longer than the maximum length.",
+      "clientBehaviour": "Show the message. Do not retry.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, before anything else happens"
+    },
+    {
+      "code": "AI002",
+      "status": 401,
+      "meaning": "No bearer token, or the token is not valid.",
+      "clientBehaviour": "Clear the token and route to /login. NEVER fall back silently.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, mapping the shared BearerTokens refusal and the database's token refusals (SQLSTATE SB079)"
+    },
+    {
+      "code": "AI003",
+      "status": 403,
+      "meaning": "The caller's account is not active.",
+      "clientBehaviour": "Show the notice. The assistant must not answer for a suspended member.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, mapping the database's refusal (SQLSTATE SB062). The rule itself stays in the database: the AI layer never re-derives it."
+    },
+    {
+      "code": "AI004",
+      "status": 429,
+      "meaning": "The caller's hourly quota is exhausted.",
+      "clientBehaviour": "Show 'try later'. The client may use the fallback ONLY if the fallback is local.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, before the provider call"
+    },
+    {
+      "code": "AI005",
+      "status": 502,
+      "meaning": "The provider failed, timed out, or answered with something the adapter could not read.",
+      "clientBehaviour": "Fall back to the scripted matcher and label it.",
+      "providerCalled": true,
+      "raisedBy": "the AI layer, mapping a provider failure"
+    },
+    {
+      "code": "AI006",
+      "status": 503,
+      "meaning": "The assistant is disabled in this deployment.",
+      "clientBehaviour": "Fall back; label it.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, when skillbridge.ai.enabled is false"
+    },
+    {
+      "code": "AI007",
+      "status": 500,
+      "meaning": "Anything else.",
+      "clientBehaviour": "Fall back; label it; report the requestId.",
+      "providerCalled": false,
+      "raisedBy": "the AI layer, as the last resort"
+    }
+  ],
+  "forbidden": {
+    "note": "A failure of the AI layer must never travel with the code of the shared guard or with a raw database code.",
+    "examples": ["MISSING_AUTHORIZATION_HEADER", "MALFORMED_AUTHORIZATION_HEADER", "SB062", "SB079"]
+  }
+}

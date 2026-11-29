@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "name": "GET /api/ai/status",
+  "method": "GET",
+  "path": "/api/ai/status",
+  "auth": {
+    "header": "Authorization",
+    "scheme": "Bearer",
+    "required": true,
+    "note": "The quota is per caller, so the status is about a caller. A caller without a token gets AI002/401."
+  },
+  "response": {
+    "status": 200,
+    "fields": {
+      "enabled": { "type": "boolean", "note": "whether the assistant is available in this deployment" },
+      "model": { "type": "string", "nullable": true, "note": "the configured model identifier, or null when none is configured" },
+      "remainingThisHour": { "type": "number", "note": "how many calls the caller has left in the current hour" },
+      "fallbackAvailable": { "type": "boolean", "note": "whether a scripted fallback can answer when the model cannot" }
+    }
+  },
+  "mustNeverContain": [
+    "the provider api key, in any form, including a prefix or a suffix",
+    "the provider base url",
+    "the provider's account or organisation identifier",
+    "any member data"
+  ],
+  "purpose": "It lets the UI show an honest state instead of discovering the outage by failing."
+}

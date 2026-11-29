@@ -1,0 +1,43 @@
+# =====================================================================
+# The profile of the sandbox: the one the run scripts use.
+#
+# It sets what the SANDBOX needs and nothing else. Everything about the
+# provider comes from the environment (sandbox-ai/.env), and the
+# environment has priority over this file — so run-real.ps1 can force
+# provider=real while this file says provider=mock.
+#
+# THE PROFILE ITSELF IS THE SANDBOX DECLARATION: the mock provider is
+# allowed here and only here (a sandbox, a test or a demo). A
+# deployment that runs without this profile and without
+# SKILLBRIDGE_AI_MOCK_ALLOW=true cannot use the mock at all.
+# =====================================================================
+server:
+  port: 8081
+
+skillbridge:
+  api:
+    prefix: /api
+    # The harness of the sandbox runs on 5178 — see
+    # frontend-impl/vite.config.js and README.md.
+    cors-origins: http://localhost:5178,http://127.0.0.1:5178
+
+  ai:
+    # The assistant is ON in the sandbox: this is the place where it is
+    # switched on, so that a clean start works without a .env file.
+    enabled: true
+    # The mock provider, chosen EXPLICITLY. It is the local double of a
+    # provider: no network, no key, no cost.
+    provider: mock
+    # The outcome of the mock provider: ok, timeout, error, refusal,
+    # unsafe or oversized.
+    mock:
+      outcome: ok
+
+  sandbox:
+    # The fixtures of the sandbox, relative to the working directory of
+    # the application (sandbox-ai/backend-impl).
+    fixtures-dir: ../fixtures
+
+logging:
+  level:
+    com.skillbridge.backend.api.ai: INFO

@@ -1,0 +1,84 @@
+{
+  "version": "1.0",
+  "name": "POST /api/ai/messages",
+  "method": "POST",
+  "path": "/api/ai/messages",
+  "auth": {
+    "header": "Authorization",
+    "scheme": "Bearer",
+    "required": true,
+    "note": "The same access token the rest of the product uses. A missing or invalid token is AI002/401."
+  },
+  "request": {
+    "contentType": "application/json",
+    "fields": {
+      "question": {
+        "type": "string",
+        "required": true,
+        "minLength": 1,
+        "maxLength": 2000,
+        "rules": [
+          "the length is measured AFTER trimming",
+          "blank (or missing) -> AI001 / 400",
+          "longer than maxLength -> AI001 / 400",
+          "the question is never logged, never echoed into a log line, and never stored"
+        ]
+      },
+      "topic": {
+        "type": "string",
+        "required": false,
+        "maxLength": 120,
+        "rules": ["free text; the topic the member picked", "longer than maxLength -> AI001 / 400"]
+      },
+      "context": {
+        "type": "object",
+        "required": false,
+        "allowedKeys": ["skills", "requests", "sessions", "wallet"],
+        "rules": [
+          "a request for a CATEGORY, never raw data",
+          "an unknown key is ignored",
+          "any VALUE inside an allowed key is ignored: the server resolves the category from the CALLER's own rows",
+          "a forged member id inside a value never reaches the provider"
+        ]
+      }
+    },
+    "absentFields": ["sessionId"],
+    "absentFieldsNote": "Stateless v1. There is no conversation id in the request and none in the response. A request that carries sessionId has that field ignored: the conversation lives in the client's component state."
+  },
+  "response": {
+    "status": 200,
+    "fields": {
+      "answer": { "type": "string", "note": "the text to render" },
+      "topic": { "type": "string", "nullable": true, "note": "the topic the answer is about" },
+      "fallbackUsed": { "type": "boolean", "note": "true when the scripted fallback answered instead of the model" },
+      "model": { "type": "string", "nullable": true, "note": "the identifier of the model that answered, or null on the fallback" },
+      "requestId": { "type": "string", "note": "the SERVER's correlation id for the logs. Never the caller's id." },
+      "sources": {
+        "type": "array",
+        "items": "string",
+        "note": "which categories of the caller's own data were in the context. Only values from context.allowedKeys."
+      }
+    },
+    "absentFields": ["sessionId"],
+    "fallbackShape": {
+      "note": "THE SERVER NEVER ANSWERS WITH A FALLBACK IN V1. When the provider fails, the server answers 502 with AI005 (see ai-errors.json) and the CLIENT falls back to its own scripted matcher and labels the result. This is the reading that satisfies the error table (AI005 -> fall back to the scripted matcher and label it) and scenario T-7 (502 with AI005; the client receives fallbackUsed:true) at the same time.",
+      "serverFallback": "none - a 200 from this route always carries fallbackUsed:false, because the server only ever answers with a model",
+      "clientFallback": "on AI004, AI005, AI006, AI007 and on a network failure, the client uses the local matcher and reports fallbackUsed:true with model:null",
+      "defensive": "if a server ever answers 200 with fallbackUsed:true, the client renders it as a labelled fallback and drops the model identifier"
+    }
+  },
+  "orderOfChecks": [
+    "1. the body is readable and the question is well formed -> AI001",
+    "2. the bearer token is present and well formed -> AI002",
+    "3. the token resolves to a caller and the account is active -> AI002 / AI003",
+    "4. the caller is inside the hourly quota -> AI004",
+    "5. the assistant is enabled in this deployment -> AI006",
+    "6. the provider is called -> on failure AI005 with the fallback, on success 200"
+  ],
+  "sideEffects": {
+    "rule": "The AI creates NO CORE state: no session, no request, no payment, no notification, no conversation row. The route reads and answers; it never writes."
+  },
+  "logging": {
+    "rule": "The AI layer logs the requestId, the outcome, the provider name, the model, the latency and the SIZE of things. It never logs the question, the topic text, the prompt, the assembled context, the answer text, a token or a key."
+  }
+}
