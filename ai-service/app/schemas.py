@@ -28,9 +28,25 @@ class LearningSupportRequest(BaseModel):
 
 
 class LearningSupportResponse(BaseModel):
-    explanation: str
-    nextSteps: list[str]
-    exercises: list[str]
+    explanation: str = Field(min_length=1)
+    nextSteps: list[str] = Field(min_length=1)
+    exercises: list[str] = Field(min_length=1)
+
+    @field_validator("explanation")
+    @classmethod
+    def require_non_blank_explanation(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("must not be blank")
+        return trimmed
+
+    @field_validator("nextSteps", "exercises")
+    @classmethod
+    def require_non_blank_items(cls, values: list[str]) -> list[str]:
+        trimmed = [value.strip() for value in values]
+        if any(not value for value in trimmed):
+            raise ValueError("items must not be blank")
+        return trimmed
 
 
 class ErrorResponse(BaseModel):
