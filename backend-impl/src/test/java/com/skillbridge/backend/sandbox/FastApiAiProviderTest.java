@@ -5,9 +5,13 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +23,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "skillbridge.ai.enabled=true",
         "skillbridge.ai.provider=fastapi",
         "skillbridge.ai.model=gemini-2.0-flash",
+        "skillbridge.ai.internal-key=test-internal-key",
         "skillbridge.ai.service-timeout-ms=500",
         "skillbridge.sandbox.fixtures-dir=../fixtures"
 })
@@ -36,12 +43,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FastApiAiProviderTest {
 
     private static final String ACTIVE_TOKEN = "sandbox-token-active";
+    private static final String INTERNAL_KEY = "test-internal-key";
 
     private static HttpServer server;
     private static int port;
     private static final AtomicInteger statusToReturn = new AtomicInteger(200);
     private static final AtomicInteger delayMs = new AtomicInteger(0);
     private static final List<String> capturedBodies = new CopyOnWriteArrayList<>();
+    private static final List<String> capturedInternalKeys = new CopyOnWriteArrayList<>();
+    private static final List<String> capturedRequestIds = new CopyOnWriteArrayList<>();
 
     @DynamicPropertySource
     static void registerProps(DynamicPropertyRegistry registry) throws IOException {
@@ -51,6 +61,8 @@ class FastApiAiProviderTest {
             server.createContext("/api/ai/learning-support", exchange -> {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 capturedBodies.add(body);
+                capturedInternalKeys.add(exchange.getRequestHeaders().getFirst("X-SkillBridge-AI-Key"));
+                capturedRequestIds.add(exchange.getRequestHeaders().getFirst("X-Request-Id"));
                 int wait = delayMs.get();
                 if (wait > 0) {
                     try {
@@ -91,16 +103,28 @@ class FastApiAiProviderTest {
     @Autowired
     private MockMvc mvc;
 
+    @Autowired
+    private com.skillbridge.backend.api.ai.AiProviderProperties properties;
+
     @BeforeEach
     void reset() {
         statusToReturn.set(200);
         delayMs.set(0);
         capturedBodies.clear();
+        capturedInternalKeys.clear();
+        capturedRequestIds.clear();
     }
 
     @Test
-    void returnsMappedAnswerAndCapturesSafeOutboundPayload() throws Exception {
-        mvc.perform(post("/api/ai/messages")
+    void sendsInternalKeyAndRequestIdWithoutLoggingTheKey() throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger("com.skillbridge.backend.api.ai");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        MvcResult result;
+        try {
+            result = mvc.perform(post("/api/ai/messages")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ACTIVE_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"How does useState work?\",\"topic\":\"React\",\"context\":{\"skills\":true}}"))
@@ -109,15 +133,50 @@ class FastApiAiProviderTest {
                 .andExpect(jsonPath("$.model").value("gemini-2.0-flash"))
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Hooks let you use state.")))
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Try useState")))
-                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Build a counter")));
+                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Build a counter")))
+                .andReturn();
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
 
         assertThat(capturedBodies).hasSize(1);
+        assertThat(capturedInternalKeys).containsExactly(INTERNAL_KEY);
+        assertThat(capturedRequestIds).hasSize(1);
+        String requestId = capturedRequestIds.get(0);
+        assertThat(UUID.fromString(requestId)).isNotNull();
+        assertThat(result.getResponse().getContentAsString()).contains("\"requestId\":\"" + requestId + "\"");
+
+        String logs = appender.list.stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .collect(java.util.stream.Collectors.joining("\n"));
+        assertThat(logs).contains(requestId);
+        assertThat(logs).doesNotContain(INTERNAL_KEY);
+
         String sent = capturedBodies.get(0);
         assertThat(sent).contains("\"skill\":\"React\"");
         assertThat(sent).contains("\"goal\":\"Learn React fundamentals\"");
         assertThat(sent).contains("\"question\":\"How does useState work?\"");
         assertThat(sent).doesNotContain("@");
         assertThat(sent).doesNotContain(ACTIVE_TOKEN);
+    }
+
+    @Test
+    void missingSpringInternalKeyMapsToAi006WithoutCallingFastApi() throws Exception {
+        String configuredKey = properties.getInternalKey();
+        properties.setInternalKey("");
+        try {
+            mvc.perform(post("/api/ai/messages")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + ACTIVE_TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"question\":\"Explain React\"}"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error.code").value("AI006"));
+        } finally {
+            properties.setInternalKey(configuredKey);
+        }
+        assertThat(capturedBodies).isEmpty();
+        assertThat(capturedInternalKeys).isEmpty();
     }
 
     @Test

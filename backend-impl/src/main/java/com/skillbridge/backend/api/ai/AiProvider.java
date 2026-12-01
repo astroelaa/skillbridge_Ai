@@ -42,7 +42,7 @@ public interface AiProvider {
      *                             or answered with something that could not be
      *                             read — the caller turns it into AI005
      */
-    ProviderAnswer ask(String systemPrompt, String userPrompt, List<ContextBlock> context);
+    ProviderAnswer ask(String requestId, String systemPrompt, String userPrompt, List<ContextBlock> context);
 
     /**
      * The name of this provider, for the logs and for the status route.

@@ -94,7 +94,7 @@ public class OpenAiCompatibleAiProvider implements AiProvider {
                 .connectTimeout(Duration.ofMillis(Math.max(1, properties.getConnectTimeoutMs())))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(Duration.ofMillis(Math.max(1, properties.getReadTimeoutMs())));
+        factory.setReadTimeout(Duration.ofMillis(Math.max(1, properties.getServiceTimeoutMs())));
         return factory;
     }
 
@@ -135,7 +135,7 @@ public class OpenAiCompatibleAiProvider implements AiProvider {
     }
 
     @Override
-    public ProviderAnswer ask(String systemPrompt, String userPrompt, List<ContextBlock> context) {
+    public ProviderAnswer ask(String requestId, String systemPrompt, String userPrompt, List<ContextBlock> context) {
         long startedAt = System.nanoTime();
         String body = payload.toJson(properties.getModel(), systemPrompt, userPrompt, context);
         try {

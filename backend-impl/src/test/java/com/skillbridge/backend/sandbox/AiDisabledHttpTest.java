@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "skillbridge.ai.provider=mock",
         "skillbridge.ai.mock.allow=true",
         "skillbridge.ai.model=sandbox-model",
+        "skillbridge.ai.quota-per-hour=1",
         "skillbridge.sandbox.fixtures-dir=../fixtures"
 })
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -36,6 +37,9 @@ class AiDisabledHttpTest {
 
     @Autowired
     private MockAiProvider provider;
+
+    @Autowired
+    private com.skillbridge.backend.api.ai.AiQuotaService quota;
 
     @Test
     @DisplayName("T-9: a disabled assistant is answered AI006")
@@ -50,5 +54,6 @@ class AiDisabledHttpTest {
                 .andExpect(jsonPath("$.error.status").value(503));
 
         assertThat(provider.captured()).isEmpty();
+        assertThat(quota.remaining(ACTIVE_TOKEN)).isEqualTo(1);
     }
 }

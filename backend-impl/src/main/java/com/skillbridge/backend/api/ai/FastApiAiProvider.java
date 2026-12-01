@@ -45,7 +45,11 @@ public class FastApiAiProvider implements AiProvider {
     }
 
     @Override
-    public ProviderAnswer ask(String systemPrompt, String userPrompt, List<ContextBlock> context) {
+    public ProviderAnswer ask(String requestId, String systemPrompt, String userPrompt, List<ContextBlock> context) {
+        String internalKey = properties.getInternalKey();
+        if (internalKey == null || internalKey.isBlank()) {
+            throw AiErrors.ai006();
+        }
         ParsedPrompt parsed = parsePrompt(userPrompt);
         SkillContext skillContext = resolveSkillContext(parsed.topic(), context);
         String skill = skillContext.skill();
@@ -64,6 +68,8 @@ public class FastApiAiProvider implements AiProvider {
             return restClient.post()
                     .uri(LEARNING_SUPPORT_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
+                    .header("X-SkillBridge-AI-Key", internalKey)
+                    .header("X-Request-Id", requestId)
                     .body(body)
                     .exchange((req, res) -> {
                         int status = res.getStatusCode().value();

@@ -55,11 +55,10 @@ public class AiProviderProperties {
     /** The api key of the provider. The environment only; never written down. */
     private String apiKey = "";
 
+    private String internalKey = "";
+
     /** How long the adapter waits for the connection, in milliseconds. */
     private int connectTimeoutMs = 5000;
-
-    /** How long the adapter waits for the answer, in milliseconds. */
-    private int readTimeoutMs = 20000;
 
     /** A provider response larger than this is refused and never read into memory. */
     private int maxResponseBytes = 262144;
@@ -129,6 +128,14 @@ public class AiProviderProperties {
         this.apiKey = apiKey;
     }
 
+    public String getInternalKey() {
+        return internalKey;
+    }
+
+    public void setInternalKey(String internalKey) {
+        this.internalKey = internalKey;
+    }
+
     /** How long the adapter waits for the connection, in milliseconds. */
     public int getConnectTimeoutMs() {
         return connectTimeoutMs;
@@ -137,16 +144,6 @@ public class AiProviderProperties {
     /** Sets how long the adapter waits for the connection, in milliseconds. */
     public void setConnectTimeoutMs(int connectTimeoutMs) {
         this.connectTimeoutMs = connectTimeoutMs;
-    }
-
-    /** How long the adapter waits for the answer, in milliseconds. */
-    public int getReadTimeoutMs() {
-        return readTimeoutMs;
-    }
-
-    /** Sets how long the adapter waits for the answer, in milliseconds. */
-    public void setReadTimeoutMs(int readTimeoutMs) {
-        this.readTimeoutMs = readTimeoutMs;
     }
 
     /** A provider response larger than this is refused and never read into memory. */

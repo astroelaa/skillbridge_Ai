@@ -1,6 +1,11 @@
+import hmac
+import logging
+import os
+import time
+from uuid import UUID, uuid4
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -12,6 +17,9 @@ from app.chain import (
 )
 from app.schemas import ErrorResponse, LearningSupportRequest, LearningSupportResponse
 
+logger = logging.getLogger(__name__)
+LEARNING_SUPPORT_PATH = "/api/ai/learning-support"
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -20,6 +28,60 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="SkillBridge AI Service", lifespan=lifespan)
+
+
+def internal_key_is_valid(provided_key: str | None) -> bool:
+    expected_key = os.getenv("AI_INTERNAL_KEY", "")
+    if not expected_key or not provided_key:
+        return False
+    return hmac.compare_digest(expected_key.encode("utf-8"), provided_key.encode("utf-8"))
+
+
+def unavailable_response():
+    return JSONResponse(
+        status_code=503,
+        content=ErrorResponse(
+            error="AI_SERVICE_UNAVAILABLE",
+            message="AI service is unavailable.",
+        ).model_dump(),
+    )
+
+
+@app.middleware("http")
+async def protect_and_log_ai_requests(request: Request, call_next):
+    supplied_request_id = request.headers.get("X-Request-Id", "")
+    try:
+        request_id = str(UUID(supplied_request_id))
+    except ValueError:
+        request_id = str(uuid4())
+
+    started_at = time.perf_counter()
+    outcome = "AI007"
+    try:
+        if request.url.path == LEARNING_SUPPORT_PATH and not internal_key_is_valid(
+            request.headers.get("X-SkillBridge-AI-Key")
+        ):
+            response = unavailable_response()
+        else:
+            response = await call_next(request)
+
+        if response.status_code < 400:
+            outcome = "ok"
+        elif response.status_code == 400:
+            outcome = "AI001"
+        elif response.status_code == 502:
+            outcome = "AI005"
+        elif response.status_code == 503:
+            outcome = "AI006"
+        return response
+    finally:
+        logger.info(
+            "ai_request requestId=%s outcome=%s model=%s latencyMs=%d",
+            request_id,
+            outcome,
+            os.getenv("GEMINI_MODEL", ""),
+            int((time.perf_counter() - started_at) * 1000),
+        )
 
 
 @app.exception_handler(RequestValidationError)
@@ -43,13 +105,7 @@ async def learning_support(req: LearningSupportRequest):
     try:
         return await generate_learning_support(req)
     except AiServiceUnavailableError:
-        return JSONResponse(
-            status_code=503,
-            content=ErrorResponse(
-                error="AI_SERVICE_UNAVAILABLE",
-                message="AI service is unavailable.",
-            ).model_dump(),
-        )
+        return unavailable_response()
     except AiProviderError:
         return JSONResponse(
             status_code=502,

@@ -28,8 +28,8 @@ import org.springframework.stereotype.Service;
  *   <li>the body is readable and the question is well formed → AI001;</li>
  *   <li>the bearer token is present and well formed → AI002;</li>
  *   <li>the token resolves to a caller and the account is active → AI002 / AI003;</li>
- *   <li>the caller is inside the hourly quota → AI004;</li>
  *   <li>the assistant is enabled in this deployment → AI006;</li>
+ *   <li>the caller is inside the hourly quota → AI004;</li>
  *   <li>the provider is called → 200, or AI005.</li>
  * </ol>
  * Anything else is AI007. The order matters: a caller who is over the quota
@@ -112,15 +112,15 @@ public class AiService {
             // 3. the token resolves to a caller and the account is active
             contextBuilder.resolveCaller(token);
 
-            // 4. the caller is inside the hourly quota
+            // 4. the assistant is enabled in this deployment
+            if (!properties.isEnabled()) {
+                throw AiErrors.ai006();
+            }
+
+            // 5. the caller is inside the hourly quota
             AiQuotaService.Quota decision = quota.consume(token);
             if (!decision.allowed()) {
                 throw AiErrors.ai004();
-            }
-
-            // 5. the assistant is enabled in this deployment
-            if (!properties.isEnabled()) {
-                throw AiErrors.ai006();
             }
 
             // 6. the provider is called
@@ -237,7 +237,7 @@ public class AiService {
                 log.warn("ai request requestId={} outcome=AI005 reason=moderation", requestId);
                 throw AiErrors.ai005();
             }
-            return provider.ask(AiSystemPrompt.TEXT, userPrompt, context);
+            return provider.ask(requestId, AiSystemPrompt.TEXT, userPrompt, context);
         } finally {
             MDC.remove("requestId");
         }

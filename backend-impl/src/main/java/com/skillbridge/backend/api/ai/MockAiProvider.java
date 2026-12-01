@@ -96,7 +96,7 @@ public class MockAiProvider implements AiProvider {
     }
 
     @Override
-    public ProviderAnswer ask(String systemPrompt, String userPrompt, List<ContextBlock> context) {
+    public ProviderAnswer ask(String requestId, String systemPrompt, String userPrompt, List<ContextBlock> context) {
         long startedAt = System.nanoTime();
         String body = payload.toJson(model(), systemPrompt, userPrompt, context);
         captured.add(new CapturedRequest(body, systemPrompt, userPrompt,
