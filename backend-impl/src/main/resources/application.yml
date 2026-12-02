@@ -51,7 +51,7 @@ skillbridge:
     api-key: ""
     # The two timeouts of the adapter.
     connect-timeout-ms: 5000
-    service-timeout-ms: 35000
+    service-timeout-ms: 65000
     # A provider response larger than this is refused and never read
     # into memory.
     max-response-bytes: 262144

@@ -54,12 +54,18 @@ public class FastApiAiProvider implements AiProvider {
         SkillContext skillContext = resolveSkillContext(parsed.topic(), context);
         String skill = skillContext.skill();
         String level = skillContext.level();
-        String goal = "Learn " + skill + " fundamentals";
+        String goal = "Learn " + skill + " at the " + level.toLowerCase(Locale.ROOT)
+                + " level with a worked example and suitable practice.";
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("skill", skill);
         body.put("level", level);
         body.put("goal", goal);
+        if (context != null && !context.isEmpty()) {
+            body.put("context", context.stream()
+                    .map(block -> Map.of("category", block.category(), "content", block.content()))
+                    .toList());
+        }
         if (parsed.question() != null && !parsed.question().isBlank()) {
             body.put("question", parsed.question());
         }
@@ -115,8 +121,11 @@ public class FastApiAiProvider implements AiProvider {
                 throw AiProviderFailure.failed("FastAPI returned an empty explanation");
             }
             StringBuilder out = new StringBuilder(explanation.trim());
+            appendText(out, "Worked example", root.path("workedExample"));
+            appendSection(out, "Common mistakes", root.path("commonMistakes"));
             appendSection(out, "Next steps", root.path("nextSteps"));
             appendSection(out, "Exercises", root.path("exercises"));
+            appendText(out, "Check your understanding", root.path("checkForUnderstanding"));
             String answer = truncate(out.toString(), properties.getMaxAnswerChars());
             String model = properties.getModel() == null || properties.getModel().isBlank()
                     ? "gemini"
@@ -139,6 +148,13 @@ public class FastApiAiProvider implements AiProvider {
             if (!text.isEmpty()) {
                 out.append("\n- ").append(text);
             }
+        }
+    }
+
+    private static void appendText(StringBuilder out, String title, JsonNode valueNode) {
+        String text = valueNode == null ? "" : valueNode.asText("").trim();
+        if (!text.isEmpty()) {
+            out.append("\n\n").append(title).append(":\n").append(text);
         }
     }
 

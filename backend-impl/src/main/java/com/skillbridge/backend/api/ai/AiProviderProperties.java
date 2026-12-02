@@ -50,7 +50,7 @@ public class AiProviderProperties {
 
     private String serviceUrl = "";
 
-    private int serviceTimeoutMs = 35000;
+    private int serviceTimeoutMs = 65000;
 
     /** The api key of the provider. The environment only; never written down. */
     private String apiKey = "";

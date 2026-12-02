@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10131b" />
+    <title>SkillBridge Agent v2</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="chat-pane">
+        <header class="chat-header">
+          <div>
+            <p class="eyebrow">مساحة اختبار محلية</p>
+            <h1 id="chat-title">محادثة جديدة</h1>
+          </div>
+          <div class="connection-status"><span class="status-dot"></span> Agent v2</div>
+        </header>
+
+        <section id="messages" class="messages" aria-live="polite" aria-label="الرسائل">
+          <div id="welcome" class="welcome-card">
+            <div class="welcome-mark">✦</div>
+            <h2>إيه اللي حابب تبحث عنه؟</h2>
+            <p>اسأل سؤالك، وهتشوف الـsystem prompt واستدعاءات الأدوات ونتايجها لحظيًا.</p>
+          </div>
+        </section>
+
+        <form id="composer" class="composer">
+          <textarea id="question" rows="1" maxlength="4000" placeholder="اكتب رسالتك هنا…" aria-label="اكتب رسالتك"></textarea>
+          <div class="composer-footer">
+            <span>Enter للإرسال · Shift + Enter لسطر جديد</span>
+            <button id="send-button" type="submit" aria-label="إرسال الرسالة">
+              <span>إرسال</span><span class="send-icon">↑</span>
+            </button>
+          </div>
+        </form>
+      </main>
+
+      <aside class="sidebar" aria-label="المحادثات">
+        <div class="brand-row">
+          <div class="brand-icon">S</div>
+          <div><strong>SkillBridge</strong><small>Agent v2 · مرجع تجريبي</small></div>
+        </div>
+        <button id="new-chat" class="new-chat-button" type="button"><span>＋</span> محادثة جديدة</button>
+        <div class="history-heading"><span>محادثاتك</span><span id="chat-count">0</span></div>
+        <nav id="chat-list" class="chat-list" aria-label="قائمة المحادثات"></nav>
+        <div class="sidebar-footer"><span class="local-dot"></span> الخادم يعمل محليًا</div>
+      </aside>
+    </div>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>

@@ -83,7 +83,9 @@ The backend refuses to start, with a sentence that names the setting, when:
 | `SKILLBRIDGE_AI_PROVIDER=real` and no key, or no base url | **The application refuses to start**, and the message names `SKILLBRIDGE_AI_API_KEY` or `SKILLBRIDGE_AI_BASE_URL`. |
 
 There is **never** a fallback from one provider to another: a provider that
-fails is `AI005` (502), and the answer is not taken from the mock.
+fails is `AI005` (502), and the answer is not taken from the mock. The FastAPI
+service's explicitly configured Gemini/Groq fallback is separate; safety blocks
+never trigger it.
 
 ### Run the tests
 
@@ -193,6 +195,62 @@ cookie and no provider key in the browser except that one.
 **A 401 (AI002).** This is what happens, in this order:
 
 | Step | What happens | How many times |
+|## 3.2 FastAPI conversational agent
+
+The internal FastAPI service uses one shared agent core for the layered tutor
+endpoint (`/api/ai/learning-support`) and the additive chat endpoint
+(`/api/ai/messages`). It is stateless: the backend supplies the conversation
+history, optional memory and catalogue context with each chat request. The
+proposed chat shape is isolated in `ai-service/app/schemas.py`; it does not
+change the existing tutor request or response fields.
+The backend may supply up to 10 short memory items using the allowlisted keys
+`level`, `goals`, `interests`, `preferred_language`, and `completed_courses`.
+The response can include up to 3 `memoryProposals` using those same keys. The
+service filters memory by key and never stores it; the backend should save a
+proposal only after the student confirms it. No memory table or migration is
+created by the AI service.
+
+Configure the provider in `ai-service/.env` using `ai-service/.env.example`.
+Groq is the default primary provider and Gemini the default fallback. Set
+`GROQ_MODEL` to choose the Groq model; its default is
+`openai/gpt-oss-120b`. This replaces the retired `llama-3.3-70b-versatile`
+model. Chat requests use the Groq integration's lowest reasoning effort
+(`low`). Provider fallback is attempted at most once and only for rate limits,
+timeouts or 5xx failures; safety blocks never trigger fallback. Chat always
+replies in English. `AI_SCOPE=technical` (the default) limits chat to technical
+learning tracks, including programming languages and frameworks such as React,
+software engineering, testing, data, and AI. `AI_SCOPE=platform` constrains chat
+to SkillBridge learning and platform topics; `AI_SCOPE=general` allows any topic.
+
+Groq currently lists `openai/gpt-oss-120b` as supporting strict JSON Schema
+outputs and tool use ([model documentation](https://console.groq.com/docs/model/openai/gpt-oss-120b),
+[structured outputs](https://console.groq.com/docs/structured-outputs)). Groq
+does not support tool use and structured outputs in the same completion. If a
+tool loop is enabled, the service uses tool-calling completions for up to two
+rounds, then a separate structured-output completion for the final
+schema-validated answer.
+
+The chat tool loop is disabled by default (`AI_TOOLS_ENABLED=false`) and can
+call `search_catalogue(query, limit)` or `get_course(id)`. Without a backend
+URL, tools search only the catalogue context supplied in that request. When
+`BACKEND_CATALOGUE_URL` is set, it is treated as the base URL for the proposed
+read-only internal contract: `POST /search` with `{ "query": "...", "limit": 5 }`
+returns `{ "matches": [{ "id", "name", "content" }] }`, and
+`GET /courses/{id}` returns `{ "course": { "id", "name", "content" } }`.
+Requests use the `X-SkillBridge-AI-Key` header with `AI_INTERNAL_KEY`. The
+tool rounds are capped at two and `AI_SEARCH_CATALOGUE_TIMEOUT_SECONDS` and
+`AI_GET_COURSE_TIMEOUT_SECONDS` set independent per-call timeouts. The
+current Spring API has no matching search/detail routes yet; leave the URL
+unset until Ahmed implements or confirms this contract. The existing public
+`GET /api/ai/topics` endpoint returns topic names only and is not used as a
+course search substitute.
+
+Run the mock-only AI evaluation set with
+`python -m pytest ai-service\tests\eval -q`. It contains 24 scripted technical
+learning cases, including an Arabic-input/English-output check, and reports
+pass rates by category. Provider calls and catalogue retrieval are mocked; this
+checks service behavior, not live model answer quality.
+
 |---|---|---|
 | 1 | The call comes back 401 | — |
 | 2 | `renewAccessToken()` is asked for a fresh token — **only if the application gave the AI client such a function** | once |
@@ -213,6 +271,22 @@ default: the sandbox has no session to renew.
 `createAiApi({ renewAccessToken, onUnauthenticated })`. The AI module then renews
 once and retries once; the real session code stays the only place a token is
 refreshed.
+
+## 3.2 Provider safety controls
+
+The FastAPI AI service relies on the selected provider's safety controls for both
+incoming questions and generated answers. Gemini requests enable its harassment,
+hate speech, sexually explicit, dangerous content and jailbreak filters at the
+medium-and-higher threshold. Groq uses its `openai/gpt-oss-safeguard-20b` model
+to assess the question before generation and the structured answer before return.
+
+A provider safety block returns a fixed, polite English refusal using the existing
+response schema. Safety blocks do not trigger provider fallback. The Spring backend consumes the caller's existing hourly quota
+before contacting FastAPI, so a safety refusal still counts toward that quota.
+Safety-block event logs contain only the provider and normalized category, never
+user text. These controls are provided by the configured model vendor; they are
+not an independent moderation service or a guarantee that every unsafe response
+will be blocked.
 
 ---
 

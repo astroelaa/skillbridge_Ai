@@ -74,7 +74,7 @@ class FastApiAiProviderTest {
                 int status = statusToReturn.get();
                 byte[] resp = switch (status) {
                     case 200 -> """
-                            {"explanation":"Hooks let you use state.","nextSteps":["Try useState"],"exercises":["Build a counter"]}
+                            {"explanation":"Hooks let you use state.","workedExample":"A counter uses useState(0).","commonMistakes":["Mutating state directly."],"nextSteps":["Try useState"],"exercises":["Build a counter"],"checkForUnderstanding":"What triggers a render?"}
                             """.getBytes(StandardCharsets.UTF_8);
                     case 400 -> "{\"error\":\"INVALID_FIELDS\",\"message\":\"bad\"}".getBytes(StandardCharsets.UTF_8);
                     case 502 -> "{\"error\":\"AI_PROVIDER_ERROR\",\"message\":\"down\"}".getBytes(StandardCharsets.UTF_8);
@@ -132,8 +132,11 @@ class FastApiAiProviderTest {
                 .andExpect(jsonPath("$.fallbackUsed").value(false))
                 .andExpect(jsonPath("$.model").value("gemini-2.0-flash"))
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Hooks let you use state.")))
+                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Worked example:")))
+                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Common mistakes:")))
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Try useState")))
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Build a counter")))
+                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Check your understanding:")))
                 .andReturn();
         } finally {
             logger.detachAppender(appender);
@@ -155,8 +158,12 @@ class FastApiAiProviderTest {
 
         String sent = capturedBodies.get(0);
         assertThat(sent).contains("\"skill\":\"React\"");
-        assertThat(sent).contains("\"goal\":\"Learn React fundamentals\"");
+        assertThat(sent).contains("\"goal\":\"Learn React at the advanced level with a worked example and suitable practice.\"");
         assertThat(sent).contains("\"question\":\"How does useState work?\"");
+        assertThat(sent)
+                .contains("\"context\":[")
+                .contains("\"category\":\"skills\"")
+                .contains("skill-react");
         assertThat(sent).doesNotContain("@");
         assertThat(sent).doesNotContain(ACTIVE_TOKEN);
     }
@@ -224,8 +231,8 @@ class FastApiAiProviderTest {
     }
 
     @Test
-    void defaultServiceTimeoutExceedsFastApi30sTimeout() {
+    void defaultServiceTimeoutExceedsFastApi60sTimeout() {
         assertThat(new com.skillbridge.backend.api.ai.AiProviderProperties().getServiceTimeoutMs())
-                .isGreaterThan(30000);
+                .isGreaterThan(60000);
     }
 }

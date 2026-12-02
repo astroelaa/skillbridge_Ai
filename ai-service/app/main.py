@@ -12,13 +12,21 @@ from fastapi.responses import JSONResponse
 from app.chain import (
     AiProviderError,
     AiServiceUnavailableError,
+    configured_model_name,
+    generate_chat_response,
     generate_learning_support,
     validate_config,
 )
-from app.schemas import ErrorResponse, LearningSupportRequest, LearningSupportResponse
+from app.schemas import (
+    ChatRequest,
+    ChatResponse,
+    ErrorResponse,
+    LearningSupportRequest,
+    LearningSupportResponse,
+)
 
 logger = logging.getLogger(__name__)
-LEARNING_SUPPORT_PATH = "/api/ai/learning-support"
+PROTECTED_PATHS = {"/api/ai/learning-support", "/api/ai/messages"}
 
 
 @asynccontextmanager
@@ -47,6 +55,11 @@ def unavailable_response():
     )
 
 
+def safe_provider_label() -> str:
+    provider = os.getenv("AI_PROVIDER", "groq").strip().lower() or "groq"
+    return provider if provider in {"gemini", "groq"} else "invalid"
+
+
 @app.middleware("http")
 async def protect_and_log_ai_requests(request: Request, call_next):
     supplied_request_id = request.headers.get("X-Request-Id", "")
@@ -55,10 +68,20 @@ async def protect_and_log_ai_requests(request: Request, call_next):
     except ValueError:
         request_id = str(uuid4())
 
+    request.state.request_id = request_id
     started_at = time.perf_counter()
+    provider = safe_provider_label()
+    request.state.ai_diagnostics = {
+        "provider": provider,
+        "model": configured_model_name(provider),
+        "tools": "[]",
+        "rounds": 0,
+        "fallbackUsed": 0,
+        "safetyCategory": "-",
+    }
     outcome = "AI007"
     try:
-        if request.url.path == LEARNING_SUPPORT_PATH and not internal_key_is_valid(
+        if request.url.path in PROTECTED_PATHS and not internal_key_is_valid(
             request.headers.get("X-SkillBridge-AI-Key")
         ):
             response = unavailable_response()
@@ -75,12 +98,22 @@ async def protect_and_log_ai_requests(request: Request, call_next):
             outcome = "AI006"
         return response
     finally:
+        diagnostics = getattr(request.state, "ai_diagnostics", None) or {}
         logger.info(
-            "ai_request requestId=%s outcome=%s model=%s latencyMs=%d",
+            "ai_request requestId=%s outcome=%s provider=%s model=%s tools=%s rounds=%s latencyMs=%d providerMs=%s providerClass=%s providerStatus=%s providerCode=%s fallbackUsed=%s safetyCategory=%s",
             request_id,
             outcome,
-            os.getenv("GEMINI_MODEL", ""),
+            diagnostics.get("provider", provider),
+            diagnostics.get("model", "-"),
+            diagnostics.get("tools", "[]"),
+            diagnostics.get("rounds", 0),
             int((time.perf_counter() - started_at) * 1000),
+            diagnostics.get("providerMs", "-"),
+            diagnostics.get("providerClass", "-"),
+            diagnostics.get("providerStatus", "-"),
+            diagnostics.get("providerCode", "-"),
+            diagnostics.get("fallbackUsed", 0),
+            diagnostics.get("safetyCategory", "-"),
         )
 
 
@@ -101,9 +134,37 @@ async def health():
 
 
 @app.post("/api/ai/learning-support", response_model=LearningSupportResponse)
-async def learning_support(req: LearningSupportRequest):
+async def learning_support(req: LearningSupportRequest, request: Request):
     try:
-        return await generate_learning_support(req)
+        return await generate_learning_support(
+            req,
+            diagnostics_callback=lambda diagnostics: setattr(
+                request.state, "ai_diagnostics", diagnostics
+            ),
+            request_id=request.state.request_id,
+        )
+    except AiServiceUnavailableError:
+        return unavailable_response()
+    except AiProviderError:
+        return JSONResponse(
+            status_code=502,
+            content=ErrorResponse(
+                error="AI_PROVIDER_ERROR",
+                message="AI provider error.",
+            ).model_dump(),
+        )
+
+
+@app.post("/api/ai/messages", response_model=ChatResponse)
+async def chat_messages(req: ChatRequest, request: Request):
+    try:
+        return await generate_chat_response(
+            req,
+            request_id=request.state.request_id,
+            diagnostics_callback=lambda diagnostics: setattr(
+                request.state, "ai_diagnostics", diagnostics
+            ),
+        )
     except AiServiceUnavailableError:
         return unavailable_response()
     except AiProviderError:
